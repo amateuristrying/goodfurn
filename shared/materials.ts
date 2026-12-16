@@ -2,7 +2,7 @@ import type { Stock } from "./types";
 
 export type Pattern =
   | "wood" | "marble" | "terrazzo" | "fabric" | "boucle" | "leather" | "cane"
-  | "brushed" | "metal" | "paint" | "glass" | "mirror" | "travertine" | "ply";
+  | "brushed" | "metal" | "paint" | "glass" | "mirror" | "travertine" | "ply" | "rug";
 
 export interface MaterialDef {
   id: string;
@@ -18,7 +18,7 @@ export interface MaterialDef {
   clearcoat?: number;
   /** Wood figure: ring density and how wavy it is. */
   figure?: { rings: number; warp: number; pores: number; contrast: number };
-  /** How many mm one texture tile covers. */
+  /** How many mm one texture tile covers (0 = stretch one copy over the whole part, e.g. a rug). */
   tileMm?: number;
   /** Indicative price in USD. */
   price: { unit: "m3" | "m2" | "kg"; usd: number; refThickness?: number };
@@ -132,6 +132,8 @@ export const MATERIALS: MaterialDef[] = [
     roughness: 0.5, tileMm: 220, price: { unit: "m2", usd: 95 }, density: 900, blurb: "Classic, hard-wearing." },
   { id: "rattan_cane", name: "Rattan Cane Webbing", stock: "cane", pattern: "cane", base: "#d8b47a", dark: "#a07a43", light: "#ead09d",
     roughness: 0.6, tileMm: 60, price: { unit: "m2", usd: 34 }, density: 400, blurb: "Open-weave cane for doors and seats." },
+  { id: "rug_persian", name: "Hand-knotted Persian Rug", stock: "fabric", pattern: "rug", base: "#9c1d22", dark: "#1d1b3c", light: "#ecdcb8",
+    roughness: 0.96, tileMm: 0, price: { unit: "m2", usd: 420 }, density: 1600, blurb: "Wool pile, medallion field, navy border. Lay it under the set." },
 ];
 
 export const MATERIAL_MAP: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

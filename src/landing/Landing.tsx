@@ -5,9 +5,10 @@ import { buildTemplate, type TemplateName, type TemplateParams } from "../../sha
 import { emptyDesign, type Design } from "../../shared/types";
 import { MATERIALS } from "../../shared/materials";
 import { estimate, money } from "../../shared/estimate";
-import { swatchStyle } from "../studio/Panels";
+import { swatchStyle } from "../ui/swatch";
 
 const Viewer = lazy(() => import("../three/Viewer"));
+const HeroSet = lazy(() => import("./HeroSet"));
 
 function piece(t: TemplateName, params: TemplateParams, name?: string): Design {
   const r = buildTemplate(t, params);
@@ -72,16 +73,11 @@ export default function Landing() {
         </div>
         <div className="hero-stage">
           <Suspense fallback={<div className="stage-loading" />}>
-            <Viewer design={hero} env="studio" interactive={false} autoRotate post />
+            <HeroSet />
           </Suspense>
           <div className="float-chat">
-            <div className="fc-user">Make a sunflower-shaped centre table in teak.</div>
-            <div className="fc-bot"><Logo size={14} /> Teak petals, a walnut seed-head with a brass ring, and a turned stem on leaf feet. Want the petals rounder?</div>
-          </div>
-          <div className="float-cost">
-            <span>Build estimate</span>
-            <strong>{money(est.totals.all, "USD")}</strong>
-            <em>{est.calendarDays.toFixed(1)} days solo · {est3.calendarDays.toFixed(1)} days with 3</em>
+            <div className="fc-user">A sunflower centre table in teak, four leaf chairs around it, on a Persian rug.</div>
+            <div className="fc-bot"><Logo size={14} /> Teak petals with a walnut seed-head. Each chair is a folded leaf: velvet seat, brass midrib, and a back that curls outward at the tip. Want the leaves greener?</div>
           </div>
         </div>
       </header>

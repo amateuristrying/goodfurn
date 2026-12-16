@@ -22,6 +22,10 @@ export interface ViewerProps {
   autoRotate?: boolean;
   interactive?: boolean;
   fitNonce?: number;
+  /** Camera framing: < 1 moves closer than the default auto-fit, > 1 further away. */
+  fitScale?: number;
+  /** Direction the camera looks from, relative to the piece's centre. */
+  viewDir?: [number, number, number];
   materialsVersion?: number;
   children?: ReactNode;
 }
@@ -128,7 +132,7 @@ function Furniture({ design, selected = [], onSelect, doorsOpen = false, interac
 
 /* ------------------------------ camera rig ------------------------------ */
 
-function CameraRig({ design, fitNonce = 0, autoRotate, interactive = true }: { design: Design; fitNonce?: number; autoRotate?: boolean; interactive?: boolean }) {
+function CameraRig({ design, fitNonce = 0, autoRotate, interactive = true, fitScale = 1, viewDir }: { design: Design; fitNonce?: number; autoRotate?: boolean; interactive?: boolean; fitScale?: number; viewDir?: [number, number, number] }) {
   const { camera, controls, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: any; size: { width: number; height: number } };
   const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; until: number } | null>(null);
   const box = designAABB(design);
@@ -140,11 +144,11 @@ function CameraRig({ design, fitNonce = 0, autoRotate, interactive = true }: { d
     const radius = Math.max(0.25, Math.hypot(...dims) / 2);
     const fov = (camera.fov * Math.PI) / 180;
     const aspect = size.width / Math.max(1, size.height);
-    const dist = (radius / Math.sin(fov / 2)) * (aspect < 1 ? 1.4 / aspect : 1.3);
-    const dir = new THREE.Vector3(0.62, 0.42, 1).normalize();
+    const dist = (radius / Math.sin(fov / 2)) * (aspect < 1 ? 1.4 / aspect : 1.3) * fitScale;
+    const dir = new THREE.Vector3(...(viewDir ?? [0.62, 0.42, 1])).normalize();
     goal.current = { pos: c.clone().add(dir.multiplyScalar(dist)), target: c, until: performance.now() + 1100 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, fitNonce, size.width, size.height]);
+  }, [key, fitNonce, size.width, size.height, fitScale]);
   useFrame((_, dt) => {
     const g = goal.current;
     if (!g || !controls) return;
@@ -253,7 +257,7 @@ export default function Viewer(props: ViewerProps) {
       <Stage env={env} />
       <Furniture design={design} selected={props.selected} onSelect={props.onSelect} doorsOpen={props.doorsOpen} interactive={interactive} mv={props.materialsVersion} />
       {props.showDims && <Dimensions design={design} />}
-      <CameraRig design={design} fitNonce={props.fitNonce} autoRotate={props.autoRotate} interactive={interactive} />
+      <CameraRig design={design} fitNonce={props.fitNonce} autoRotate={props.autoRotate} interactive={interactive} fitScale={props.fitScale} viewDir={props.viewDir} />
       {props.children}
       {post ? (
         <EffectComposer multisampling={0} enableNormalPass={false}>

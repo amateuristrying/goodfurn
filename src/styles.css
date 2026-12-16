@@ -247,7 +247,7 @@ h1 em, h2 em { font-style: italic; color: var(--wood); }
 .proof li { font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 .proof b { display: block; color: var(--ink); font-size: 13.5px; font-weight: 600; margin-bottom: 2px; }
 .hero-stage { position: relative; height: clamp(440px, 64vh, 700px); border-radius: 28px; overflow: hidden; background: #e7e1d8; box-shadow: 0 30px 60px -30px #241b1440; }
-.hero-stage > div:first-child { position: absolute; inset: 0; }
+.hero-stage > div:first-child, .hero-canvas { position: absolute; inset: 0; }
 .float-chat { position: absolute; left: 18px; top: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 300px; pointer-events: none; }
 .fc-user, .fc-bot { padding: 9px 12px; border-radius: 14px; font-size: 13px; line-height: 1.45; box-shadow: var(--shadow); }
 .fc-user { align-self: flex-start; background: #fff; border-top-left-radius: 4px; }

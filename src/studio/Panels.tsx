@@ -6,6 +6,7 @@ import { designAABB, stockDims } from "../../shared/geom";
 import { makersCheck } from "../../shared/rules";
 import { CURRENCIES, SKILL, cutListCSV, estimate, money, type Currency, type Skill } from "../../shared/estimate";
 import { useStudio } from "./store";
+import { swatchStyle as baseSwatch } from "../ui/swatch";
 
 const r = (v: number) => Math.round(v * 10) / 10;
 
@@ -30,20 +31,7 @@ function Num({ label, value, onCommit, min = 1, step = 1, suffix = "mm" }: { lab
 }
 
 export function swatchStyle(id: string, color?: string) {
-  if (id.startsWith("custom:")) {
-    const c = useStudio.getState().customMaterials[id];
-    return c ? { backgroundImage: `url(${c.dataUrl})`, backgroundSize: "cover" } : {};
-  }
-  const m = getMaterialDef(id);
-  const base = color ?? m.base;
-  if (m.pattern === "wood" || m.pattern === "ply")
-    return { background: `repeating-linear-gradient(8deg, ${m.light} 0 3px, ${base} 3px 9px, ${m.dark} 9px 11px, ${base} 11px 16px)` };
-  if (m.pattern === "marble") return { background: `linear-gradient(135deg, ${m.light} 40%, ${m.dark} 42%, ${m.light} 46%, ${m.base} 70%, ${m.dark} 71%, ${m.light} 74%)` };
-  if (m.pattern === "brushed" || m.pattern === "metal" || m.pattern === "mirror") return { background: `linear-gradient(160deg, ${m.light}, ${base} 50%, ${m.dark})` };
-  if (m.pattern === "glass") return { background: `linear-gradient(135deg, ${m.light}cc, ${m.base}88 60%, ${m.dark}aa)` };
-  if (m.pattern === "cane") return { background: `repeating-linear-gradient(45deg, ${m.base} 0 3px, ${m.dark} 3px 6px), ${m.base}` };
-  if (m.pattern === "terrazzo") return { background: `radial-gradient(circle at 30% 30%, #b9705a 0 3px, transparent 4px), radial-gradient(circle at 70% 60%, #6f6a63 0 4px, transparent 5px), radial-gradient(circle at 50% 80%, #9aa59a 0 2px, transparent 3px), ${m.base}` };
-  return { background: `linear-gradient(160deg, ${color ?? m.light}, ${base})` };
+  return baseSwatch(id, color, useStudio.getState().customMaterials);
 }
 
 function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {

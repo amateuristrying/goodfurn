@@ -66,11 +66,16 @@ export function geometryFor(shape: Shape, tileMm: number): THREE.BufferGeometry 
   return g;
 }
 
-/** Tri-planar style UVs so textures keep real-world scale and the grain follows the longest axis. */
+/**
+ * Tri-planar style UVs so textures keep real-world scale and the grain follows the longest axis.
+ * tile <= 0 means "fit": the texture is stretched once over the part (rugs and other printed pieces).
+ */
 function applyBoxUV(g: THREE.BufferGeometry, tile: number) {
   g.computeBoundingBox();
   const bb = g.boundingBox!;
   const size = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z];
+  const lo = [bb.min.x, bb.min.y, bb.min.z];
+  const fit = tile <= 0;
   const grain = size.indexOf(Math.max(...size));
   const pos = g.attributes.position, nor = g.attributes.normal;
   const uv = new Float32Array(pos.count * 2);
@@ -82,8 +87,13 @@ function applyBoxUV(g: THREE.BufferGeometry, tile: number) {
     const plane = [0, 1, 2].filter((k) => k !== dom);
     let ua = plane[0], va = plane[1];
     if (plane.includes(grain)) { ua = grain; va = plane.find((k) => k !== grain)!; }
-    uv[i * 2] = p[ua] / tile + 0.37;
-    uv[i * 2 + 1] = p[va] / tile + 0.21;
+    if (fit) {
+      uv[i * 2] = (p[ua] - lo[ua]) / Math.max(1e-6, size[ua]);
+      uv[i * 2 + 1] = (p[va] - lo[va]) / Math.max(1e-6, size[va]);
+    } else {
+      uv[i * 2] = p[ua] / tile + 0.37;
+      uv[i * 2 + 1] = p[va] / tile + 0.21;
+    }
   }
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
@@ -121,8 +131,9 @@ export function materialFor(materialId: string, color?: string): THREE.Material 
       clearcoatRoughness: 0.35,
       envMapIntensity: 1,
     });
-    if (tex?.bump) { mat.bumpMap = tex.bump; mat.bumpScale = m.stock === "fabric" ? 2.2 : 0.6; }
-    if (m.stock === "fabric") { mat.sheen = 1; mat.sheenRoughness = 0.6; mat.sheenColor = new THREE.Color(color ?? m.light); mat.clearcoat = 0; }
+    if (tex?.bump) { mat.bumpMap = tex.bump; mat.bumpScale = m.pattern === "rug" ? 1.4 : m.stock === "fabric" ? 2.2 : 0.6; }
+    if (m.pattern === "rug") { mat.clearcoat = 0; mat.roughness = 1; mat.envMapIntensity = 0.35; mat.specularIntensity = 0.1; mat.color = new THREE.Color("#d2cbc8"); } // low, dry wool pile: no clearcoat, almost no specular
+    if (m.stock === "fabric" && m.pattern !== "rug") { mat.sheen = 1; mat.sheenRoughness = 0.6; mat.sheenColor = new THREE.Color(color ?? m.light); mat.clearcoat = 0; }
     if (m.pattern === "cane" && tex?.alpha) { mat.alphaMap = tex.alpha; mat.alphaTest = 0.5; mat.side = THREE.DoubleSide; }
     if (m.pattern === "glass") {
       mat.map = null; mat.color = new THREE.Color(m.base); mat.transmission = 1; mat.thickness = 0.01; mat.ior = 1.5;

@@ -243,6 +243,254 @@ function paint(m: MaterialDef, tint?: string): TexSet {
 }
 
 const cache = new Map<string, TexSet>();
+
+/* ------------------------------ Persian rug ------------------------------ */
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const RUG = {
+  red: "#9a121c", deep: "#620a10", navy: "#191733", cream: "#e3cfa4", gold: "#c29a4b",
+  orange: "#d4733a", green: "#506c4a", sky: "#8094a7", rose: "#c46b66", ivory: "#f3e7cc",
+};
+
+type Ctx = CanvasRenderingContext2D;
+
+/** Diamond with stair-stepped edges, the signature of Heriz / Tabriz medallions. */
+function steppedDiamond(ctx: Ctx, cx: number, cy: number, a: number, b: number, step: number) {
+  const n = Math.max(2, Math.round(Math.max(a, b) / step));
+  const sx = a / n, sy = b / n;
+  ctx.beginPath();
+  let x = cx, y = cy - b;
+  ctx.moveTo(x, y);
+  for (let i = 0; i < n; i++) { x += sx; ctx.lineTo(x, y); y += sy; ctx.lineTo(x, y); } // top -> right
+  for (let i = 0; i < n; i++) { y += sy; ctx.lineTo(x, y); x -= sx; ctx.lineTo(x, y); } // right -> bottom
+  for (let i = 0; i < n; i++) { x -= sx; ctx.lineTo(x, y); y -= sy; ctx.lineTo(x, y); } // bottom -> left
+  for (let i = 0; i < n; i++) { y -= sy; ctx.lineTo(x, y); x += sx; ctx.lineTo(x, y); } // left -> top
+  ctx.closePath();
+}
+
+function rosette(ctx: Ctx, x: number, y: number, r: number, petal: string, centre: string, petals = 8) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = petal;
+  for (let i = 0; i < petals; i++) {
+    ctx.rotate((Math.PI * 2) / petals);
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.55, r * 0.22, r * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = centre; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function star8(ctx: Ctx, x: number, y: number, r: number, c: string) {
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = c;
+  ctx.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
+  ctx.rotate(Math.PI / 4); ctx.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
+  ctx.restore();
+}
+
+function palmette(ctx: Ctx, x: number, y: number, r: number, c: string, c2: string, rot: number) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = c;
+  ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.9, -r * 0.2, r * 0.5, r * 0.6); ctx.lineTo(-r * 0.5, r * 0.6); ctx.quadraticCurveTo(-r * 0.9, -r * 0.2, 0, -r); ctx.fill();
+  ctx.fillStyle = c2;
+  ctx.beginPath(); ctx.moveTo(0, -r * 0.5); ctx.lineTo(r * 0.25, r * 0.4); ctx.lineTo(-r * 0.25, r * 0.4); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function sprig(ctx: Ctx, x: number, y: number, r: number, stem: string, leaf: string, rot: number) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.strokeStyle = stem; ctx.lineWidth = Math.max(1.5, r * 0.12);
+  ctx.beginPath(); ctx.moveTo(0, r); ctx.lineTo(0, -r); ctx.stroke();
+  ctx.fillStyle = leaf;
+  for (const k of [-0.5, 0, 0.5]) {
+    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sgn * r * 0.3, k * r, r * 0.3, r * 0.12, sgn * 0.6, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+/** Draw one random small motif, picking colours that read on the ground colour. */
+function motif(ctx: Ctx, rnd: () => number, x: number, y: number, r: number, onLight: boolean) {
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  // Mostly dark on the red ground: from across the room a rug reads as its ground colour.
+  const fg = onLight ? [RUG.navy, RUG.red, RUG.green, RUG.deep] : [RUG.navy, RUG.navy, RUG.navy, RUG.deep, RUG.deep, RUG.gold, RUG.green, RUG.cream];
+  const k = rnd();
+  if (k < 0.3) rosette(ctx, x, y, r, pick(fg), pick(fg), rnd() < 0.5 ? 6 : 8);
+  else if (k < 0.5) star8(ctx, x, y, r * 0.5, pick(fg));
+  else if (k < 0.75) palmette(ctx, x, y, r, pick(fg), pick(fg), Math.floor(rnd() * 4) * (Math.PI / 2));
+  else sprig(ctx, x, y, r, pick(fg), pick(fg), Math.floor(rnd() * 4) * (Math.PI / 4));
+}
+
+/** Mirror a motif into all four quadrants, the way a rug's cartoon is drawn. */
+function mirrored(ctx: Ctx, cx: number, cy: number, dx: number, dy: number, draw: (x: number, y: number) => void) {
+  draw(cx + dx, cy + dy); draw(cx - dx, cy + dy); draw(cx + dx, cy - dy); draw(cx - dx, cy - dy);
+}
+
+function persianRug(m: MaterialDef): TexSet {
+  // Drawn in portrait (as rugs are photographed), then turned so the long side runs along U.
+  const PW = 1536, PH = 2048;
+  const pc = makeCanvas(PW, PH), ctx = pc.getContext("2d")!;
+  const seed = 1979;
+
+  // Outer guards and main border.
+  ctx.fillStyle = RUG.deep; ctx.fillRect(0, 0, PW, PH);
+  const band = (inset: number, colour: string) => { ctx.fillStyle = colour; ctx.fillRect(inset, inset, PW - 2 * inset, PH - 2 * inset); };
+  band(14, RUG.cream); band(22, RUG.red); band(40, RUG.gold); band(46, RUG.navy);
+  const B0 = 46, B1 = 210; // main border
+  band(B1, RUG.gold); band(B1 + 6, RUG.red); band(B1 + 26, RUG.cream); band(B1 + 32, RUG.navy); band(B1 + 38, RUG.red);
+  const F0 = B1 + 38; // field inset
+
+  // Small dots on the red guard stripe.
+  ctx.fillStyle = RUG.cream;
+  for (let t = B1 + 16; t < PW - B1 - 16; t += 22) { ctx.fillRect(t, B1 + 14, 4, 4); ctx.fillRect(t, PH - B1 - 18, 4, 4); }
+  for (let t = B1 + 16; t < PH - B1 - 16; t += 22) { ctx.fillRect(B1 + 14, t, 4, 4); ctx.fillRect(PW - B1 - 18, t, 4, 4); }
+
+  // Main border: a vine with alternating rosettes and palmettes.
+  const mid = (B0 + B1) / 2, bw = B1 - B0;
+  const borderRun = (len: number, place: (t: number) => [number, number], rotBase: number) => {
+    ctx.strokeStyle = RUG.red; ctx.lineWidth = 5; ctx.beginPath();
+    for (let t = 0; t <= len; t += 6) {
+      const [x, y] = place(t);
+      const off = Math.sin(t / 70) * bw * 0.22;
+      const px = rotBase === 0 ? x : x + off, py = rotBase === 0 ? y + off : y;
+      if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    let i = 0;
+    for (let t = bw; t < len - bw * 0.6; t += 140, i++) {
+      const [x, y] = place(t);
+      if (i % 2 === 0) { rosette(ctx, x, y, bw * 0.34, RUG.orange, RUG.cream, 8); rosette(ctx, x, y, bw * 0.16, RUG.deep, RUG.gold, 6); }
+      else { palmette(ctx, x, y, bw * 0.3, RUG.cream, RUG.red, rotBase + (i % 4 === 1 ? 0 : Math.PI)); star8(ctx, x, y + (rotBase === 0 ? 0 : 0), 6, RUG.green); }
+    }
+  };
+  borderRun(PW - 2 * B0, (t) => [B0 + t, mid], 0);
+  borderRun(PW - 2 * B0, (t) => [B0 + t, PH - mid], 0);
+  borderRun(PH - 2 * B0, (t) => [mid, B0 + t], Math.PI / 2);
+  borderRun(PH - 2 * B0, (t) => [PW - mid, B0 + t], Math.PI / 2);
+  for (const [x, y] of [[mid, mid], [PW - mid, mid], [mid, PH - mid], [PW - mid, PH - mid]]) {
+    ctx.fillStyle = RUG.navy; ctx.fillRect(x - bw * 0.48, y - bw * 0.48, bw * 0.96, bw * 0.96);
+    rosette(ctx, x, y, bw * 0.42, RUG.cream, RUG.red, 8); rosette(ctx, x, y, bw * 0.2, RUG.orange, RUG.navy, 8);
+  }
+
+  // Field.
+  const fx0 = F0, fy0 = F0, fx1 = PW - F0, fy1 = PH - F0, cx = PW / 2, cy = PH / 2;
+  const fw = fx1 - fx0, fh = fy1 - fy0;
+  ctx.fillStyle = RUG.red; ctx.fillRect(fx0, fy0, fw, fh);
+
+  // Cream corner spandrels (stepped quarter-medallions).
+  ctx.save(); ctx.beginPath(); ctx.rect(fx0, fy0, fw, fh); ctx.clip();
+  for (const [x, y] of [[fx0, fy0], [fx1, fy0], [fx0, fy1], [fx1, fy1]]) {
+    ctx.fillStyle = RUG.gold; steppedDiamond(ctx, x, y, fw * 0.3 + 8, fh * 0.22 + 8, 26); ctx.fill();
+    ctx.fillStyle = RUG.cream; steppedDiamond(ctx, x, y, fw * 0.3, fh * 0.22, 26); ctx.fill();
+  }
+  ctx.restore();
+
+  // Field ornament: mirrored scatter of small florals.
+  const rnd = rng(seed);
+  for (let i = 0; i < 130; i++) {
+    const dx = 14 + rnd() * (fw / 2 - 30), dy = 14 + rnd() * (fh / 2 - 30);
+    const r = 7 + rnd() * 11;
+    const s = rnd();
+    // in a spandrel? use dark motifs on the cream
+    const inCorner = (fw / 2 - dx) / (fw * 0.3) + (fh / 2 - dy) / (fh * 0.22) < 1;
+    mirrored(ctx, cx, cy, dx, dy, (x, y) => { const r2 = rng(Math.floor(s * 1e9)); motif(ctx, r2, x, y, r, inCorner); });
+  }
+  // Diagonal vine scrolls in the field.
+  ctx.strokeStyle = RUG.gold; ctx.lineWidth = 3;
+  for (let i = 0; i < 10; i++) {
+    const ox = 60 + rnd() * (fw / 2 - 120), oy = 60 + rnd() * (fh / 2 - 120), rr = 30 + rnd() * 40;
+    mirrored(ctx, cx, cy, ox, oy, (x, y) => { ctx.beginPath(); ctx.arc(x, y, rr, 0.3, Math.PI * 1.4); ctx.stroke(); });
+  }
+
+  // Outer medallion: a big stepped diamond on the red field, outlined in gold and navy.
+  const A = fw * 0.42, Bm = fh * 0.4;
+  ctx.fillStyle = RUG.navy; steppedDiamond(ctx, cx, cy, A + 16, Bm + 16, 30); ctx.fill();
+  ctx.fillStyle = RUG.gold; steppedDiamond(ctx, cx, cy, A + 9, Bm + 9, 30); ctx.fill();
+  ctx.fillStyle = RUG.red; steppedDiamond(ctx, cx, cy, A, Bm, 30); ctx.fill();
+  ctx.save(); steppedDiamond(ctx, cx, cy, A - 10, Bm - 10, 30); ctx.clip();
+  const r3 = rng(seed + 7);
+  for (let i = 0; i < 110; i++) {
+    const dx = 10 + r3() * A * 0.9, dy = 10 + r3() * Bm * 0.9;
+    if (dx / A + dy / Bm > 0.95) continue;
+    const r = 7 + r3() * 11, s = r3();
+    mirrored(ctx, cx, cy, dx, dy, (x, y) => motif(ctx, rng(Math.floor(s * 1e9)), x, y, r, false));
+  }
+  ctx.restore();
+
+  // Pendants above and below the medallion.
+  for (const sgn of [-1, 1]) {
+    const py = cy + sgn * (Bm + 70);
+    ctx.fillStyle = RUG.gold; ctx.fillRect(cx - 5, cy + sgn * Bm, 10, sgn * 50);
+    ctx.fillStyle = RUG.gold; steppedDiamond(ctx, cx, py, 70, 62, 14); ctx.fill();
+    ctx.fillStyle = RUG.navy; steppedDiamond(ctx, cx, py, 60, 52, 14); ctx.fill();
+    rosette(ctx, cx, py, 30, RUG.cream, RUG.red, 8);
+  }
+
+  // Inner navy lozenge with an ivory "snowflake" and a red heart.
+  const a2 = A * 0.52, b2 = Bm * 0.5;
+  ctx.fillStyle = RUG.gold; steppedDiamond(ctx, cx, cy, a2 + 8, b2 + 8, 22); ctx.fill();
+  ctx.fillStyle = RUG.navy; steppedDiamond(ctx, cx, cy, a2, b2, 22); ctx.fill();
+  ctx.save(); steppedDiamond(ctx, cx, cy, a2 - 8, b2 - 8, 22); ctx.clip();
+  const r4 = rng(seed + 13);
+  for (let i = 0; i < 26; i++) {
+    const dx = 20 + r4() * a2 * 0.85, dy = 20 + r4() * b2 * 0.85;
+    if (dx / a2 + dy / b2 > 0.9) continue;
+    const r = 10 + r4() * 12, s = r4();
+    mirrored(ctx, cx, cy, dx, dy, (x, y) => motif(ctx, rng(Math.floor(s * 1e9)), x, y, r, false));
+  }
+  ctx.restore();
+  // ivory fern-like snowflake
+  ctx.save(); ctx.translate(cx, cy); ctx.fillStyle = RUG.ivory;
+  for (let arm = 0; arm < 4; arm++) {
+    ctx.rotate(Math.PI / 2);
+    const len = arm % 2 ? b2 * 0.62 : a2 * 0.62;
+    ctx.fillRect(-6, -len, 12, len);
+    for (let k = 1; k < 7; k++) {
+      const yy = -len * (k / 7);
+      for (const sg of [-1, 1]) { ctx.save(); ctx.translate(0, yy); ctx.rotate(sg * 0.75); ctx.fillRect(-4, -len * 0.22 * (1 - k / 9), 8, len * 0.22 * (1 - k / 9)); ctx.restore(); }
+    }
+  }
+  ctx.restore();
+  ctx.fillStyle = RUG.gold; steppedDiamond(ctx, cx, cy, a2 * 0.3 + 6, b2 * 0.3 + 6, 12); ctx.fill();
+  ctx.fillStyle = RUG.red; steppedDiamond(ctx, cx, cy, a2 * 0.3, b2 * 0.3, 12); ctx.fill();
+  steppedDiamond(ctx, cx, cy, a2 * 0.1, b2 * 0.1, 8); ctx.fillStyle = RUG.navy; ctx.fill();
+  rosette(ctx, cx, cy, 16, RUG.cream, RUG.gold, 8);
+
+  // Turn to landscape so the long side follows U, then add the wool: knots, pile noise and abrash.
+  const W = PH, H = PW;
+  const c = makeCanvas(W, H), cx2 = c.getContext("2d")!;
+  cx2.translate(W, 0); cx2.rotate(Math.PI / 2); cx2.drawImage(pc, 0, 0);
+  const img = cx2.getImageData(0, 0, W, H);
+  const bump = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const knot = (x % 3 === 0 ? 0.93 : 1) * (y % 3 === 0 ? 0.95 : 1);
+      const pile = 0.93 + hash(x, y, seed) * 0.12;
+      const abrash = 1 + (vnoise(x / 140, 0.5, seed + 3) - 0.5) * 0.1; // dye-lot bands across the weft
+      const wear = 1 + (fbm(x / 260, y / 260, seed + 9, 3) - 0.5) * 0.08;
+      const k = knot * pile * abrash * wear;
+      img.data[i * 4] = Math.min(255, img.data[i * 4] * k);
+      img.data[i * 4 + 1] = Math.min(255, img.data[i * 4 + 1] * k);
+      img.data[i * 4 + 2] = Math.min(255, img.data[i * 4 + 2] * k);
+      bump[i] = 0.5 + (pile - 0.99) * 2.5 + (knot - 1) * 2;
+    }
+  }
+  cx2.putImageData(img, 0, 0);
+  const map = toTexture(c, true);
+  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+  const b = toTexture(grayCanvas(W, H, bump), false);
+  b.wrapS = b.wrapT = THREE.ClampToEdgeWrapping;
+  void m;
+  return { map, bump: b };
+}
+
 export function texturesFor(m: MaterialDef, tint?: string): TexSet | null {
   const key = `${m.id}|${tint ?? ""}`;
   if (cache.has(key)) return cache.get(key)!;
@@ -258,6 +506,7 @@ export function texturesFor(m: MaterialDef, tint?: string): TexSet | null {
     case "cane": t = cane(m); break;
     case "brushed": t = brushed(m, tint); break;
     case "paint": case "metal": t = paint(m, tint); break;
+    case "rug": t = persianRug(m); break;
     default: t = null;
   }
   if (t) cache.set(key, t);
