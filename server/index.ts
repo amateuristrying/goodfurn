@@ -3,7 +3,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ChatEvent, ChatRequest } from "../shared/types";
-import { MODEL, describeApiError, hasClaudeCredentials, resetSession, runClaudeTurn } from "./agent";
+import { modelName, describeApiError, hasClaudeCredentials, resetSession, runClaudeTurn } from "./agent";
 import { runWorkshopTurn } from "./offline";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -15,7 +15,7 @@ const app = express();
 app.use(express.json({ limit: "30mb" }));
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, mode: hasClaudeCredentials() ? "claude" : "workshop", model: hasClaudeCredentials() ? MODEL : null });
+  res.json({ ok: true, mode: hasClaudeCredentials() ? "claude" : "workshop", model: hasClaudeCredentials() ? modelName() : null });
 });
 
 app.post("/api/reset", (req, res) => {
@@ -40,7 +40,7 @@ app.post("/api/chat", async (req, res) => {
   const ping = setInterval(() => res.write(": ping\n\n"), 15000);
 
   const claude = hasClaudeCredentials();
-  send({ type: "mode", mode: claude ? "claude" : "workshop", model: claude ? MODEL : undefined });
+  send({ type: "mode", mode: claude ? "claude" : "workshop", model: claude ? modelName() : undefined });
   try {
     if (claude) await runClaudeTurn(body, send, ac.signal);
     else await runWorkshopTurn(body, send);
@@ -68,5 +68,5 @@ if (prod) {
 
 app.listen(PORT, () => {
   console.log(`\n  GoodFurn running at http://localhost:${PORT}`);
-  console.log(`  Agent: ${hasClaudeCredentials() ? `Claude (${MODEL})` : "Workshop mode — add ANTHROPIC_API_KEY to .env for Claude"}\n`);
+  console.log(`  Agent: ${hasClaudeCredentials() ? `Claude (${modelName()})` : "Workshop mode — add ANTHROPIC_API_KEY to .env for Claude"}\n`);
 });

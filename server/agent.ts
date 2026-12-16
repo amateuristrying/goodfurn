@@ -8,17 +8,23 @@ import { SYSTEM_PROMPT } from "./prompt";
 type Msg = Anthropic.Beta.Messages.BetaMessageParam;
 type Block = Anthropic.Beta.Messages.BetaContentBlockParam;
 
-export const MODEL = process.env.GOODFURN_MODEL || "claude-opus-5-5";
-const EFFORT = (process.env.GOODFURN_EFFORT || "medium") as "low" | "medium" | "high" | "xhigh" | "max";
+// Read lazily: on Cloudflare Workers, process.env is filled from bindings per request.
+export const modelName = () => process.env.GOODFURN_MODEL || "claude-opus-5-5";
+const effort = () => (process.env.GOODFURN_EFFORT || "medium") as "low" | "medium" | "high" | "xhigh" | "max";
 
 export function hasClaudeCredentials() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
 let client: Anthropic | null = null;
+let clientKey = "";
 function getClient() {
-  // Pin the public API endpoint so a base-URL override meant for another tool never leaks in.
-  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, baseURL: process.env.GOODFURN_API_BASE_URL || "https://api.anthropic.com" });
+  const key = process.env.ANTHROPIC_API_KEY ?? "";
+  if (!client || clientKey !== key) {
+    // Pin the public API endpoint so a base-URL override meant for another tool never leaks in.
+    client = new Anthropic({ apiKey: key, baseURL: process.env.GOODFURN_API_BASE_URL || "https://api.anthropic.com" });
+    clientKey = key;
+  }
   return client;
 }
 
@@ -32,7 +38,9 @@ const TOOLS = (Object.keys(TOOL_SCHEMAS) as ToolName[]).map((name) => {
   } satisfies Anthropic.Beta.Messages.BetaTool;
 });
 
-interface Session { history: Msg[]; lastDesignSent: string; touched: number }
+/** One conversation with the maker. The Node server keeps these in memory; the Worker keeps one per Durable Object. */
+export interface SessionState { history: Msg[]; lastDesignSent: string }
+interface Session extends SessionState { touched: number }
 const sessions = new Map<string, Session>();
 
 function session(id: string): Session {
@@ -51,8 +59,7 @@ function session(id: string): Session {
 
 export function resetSession(id: string) { sessions.delete(id); }
 
-export async function runClaudeTurn(req: ChatRequest, send: (e: ChatEvent) => void, signal: AbortSignal) {
-  const s = session(req.sessionId);
+export async function runClaudeTurn(req: ChatRequest, send: (e: ChatEvent) => void, signal: AbortSignal, s: SessionState = session(req.sessionId)) {
   let design: Design = req.design;
 
   // Compose the user turn: hand edits, the current design (only when it changed), then the message.
@@ -79,12 +86,12 @@ export async function runClaudeTurn(req: ChatRequest, send: (e: ChatEvent) => vo
 
     const stream = getClient().beta.messages.stream(
       {
-        model: MODEL,
+        model: modelName(),
         max_tokens: 32000,
         system: SYSTEM_PROMPT,
         tools: TOOLS,
         messages: s.history,
-        output_config: { effort: EFFORT },
+        output_config: { effort: effort() },
         cache_control: { type: "ephemeral" },
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
@@ -153,7 +160,7 @@ export async function runClaudeTurn(req: ChatRequest, send: (e: ChatEvent) => vo
 export function describeApiError(err: unknown): string {
   if (err instanceof Anthropic.AuthenticationError) return "Claude rejected the API key. Check ANTHROPIC_API_KEY in goodfurn/.env.";
   if (err instanceof Anthropic.PermissionDeniedError) return "This API key doesn't have access to the model. Try GOODFURN_MODEL=claude-sonnet-5-5.";
-  if (err instanceof Anthropic.NotFoundError) return `Model not found (${MODEL}).`;
+  if (err instanceof Anthropic.NotFoundError) return `Model not found (${modelName()}).`;
   if (err instanceof Anthropic.RateLimitError) return "Claude is rate-limited right now — give it a few seconds and try again.";
   if (err instanceof Anthropic.APIConnectionError) return "Couldn't reach the Claude API. Check your internet connection.";
   if (err instanceof Anthropic.APIError) return `Claude API error ${err.status ?? ""}: ${err.message}`;
